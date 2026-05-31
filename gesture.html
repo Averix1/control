@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Gesture Control</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+</head>
+
+<body style="margin:0; overflow:hidden;">
+  <video id="video" style="width:100%; height:100%;" autoplay></video>
+
+<script>
+const yumrukURL = "https://trigger.macrodroid.com/a908d3f8-f225-4edc-8362-543ad4e3a6d3/yumruk";
+const acikelURL = "https://trigger.macrodroid.com/a908d3f8-f225-4edc-8362-543ad4e3a6d3/acikel";
+
+let lastAction = "";
+
+function send(url){
+  fetch(url);
+}
+
+// MediaPipe
+const hands = new Hands({
+  locateFile: (file) =>
+    `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 0,
+  minDetectionConfidence: 0.7,
+  minTrackingConfidence: 0.7
+});
+
+hands.onResults((results) => {
+
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+    return;
+  }
+
+  const hand = results.multiHandLandmarks[0];
+
+  // parmak uçları
+  const indexTip = hand[8];
+  const thumbTip = hand[4];
+  const wrist = hand[0];
+
+  // basit yumruk tespiti
+  const distance = Math.abs(indexTip.y - wrist.y);
+
+  // ✊ YUMRUK
+  if (distance < 0.08) {
+    if (lastAction !== "yumruk") {
+      send(yumrukURL);
+      lastAction = "yumruk";
+    }
+  }
+
+  // ✋ AÇIK EL
+  else {
+    if (lastAction !== "acikel") {
+      send(acikelURL);
+      lastAction = "acikel";
+    }
+  }
+});
+
+const videoElement = document.getElementById("video");
+
+const camera = new Camera(videoElement, {
+  onFrame: async () => {
+    await hands.send({image: videoElement});
+  },
+  width: 640,
+  height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
